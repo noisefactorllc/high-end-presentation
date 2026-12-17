@@ -123,13 +123,19 @@ def _agreeing(g0, gt, W):
     return cv2.erode(stable, np.ones((5, 5), np.uint8))
 
 
+# The share of the frame that must still agree with the first frame, after the
+# crowd is excluded, for the background to anchor the camera. A dense opening-night
+# crowd leaves little background; below this there is too little to trust.
+MIN_AGREEING = 0.20
+
+
 def _refine(g0, gt, W, criteria):
     """ECC on the agreeing background only, twice so the mask follows the
     estimate. Returns (score, W, agreeing share), or None."""
     score = None
     for _ in range(2):
         stable = _agreeing(g0, gt, W)
-        if stable.mean() < 0.35 or g0[stable > 0].std() < 0.01:
+        if stable.mean() < MIN_AGREEING or g0[stable > 0].std() < 0.01:
             return None
         # ECC's mask is in input (gt) coordinates, not template (g0) coordinates.
         mask = cv2.warpAffine(stable, W, (gt.shape[1], gt.shape[0]), flags=cv2.INTER_NEAREST)

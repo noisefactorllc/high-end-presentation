@@ -264,6 +264,34 @@ def test_a_crowd_covering_half_the_frame_does_not_move_the_camera(tmp_path, drif
     assert np.abs(b - canvas_plate)[20:h // 2 - 20, 20:-20].mean() < 0.02
 
 
+def _crowded_clip(tmp_path, top, drift=0.0):
+    """A locked-off clip whose crowd fills everything below row `top` from frame 3 on."""
+    plate = _scene_with_texture()
+    h, w = plate.shape[:2]
+    crowd = np.clip(textured_piece(h, 3 * w, seed=7) * 0.35, 0, 1).astype(np.float32)
+    frames = []
+    for i in range(30):
+        M = np.float32([[1, 0, -drift * i], [0, 1, -0.5 * drift * i]])
+        f = cv2.warpAffine(plate, M, (w, h), borderMode=cv2.BORDER_REFLECT)
+        if 3 <= i < 27:
+            f[top:] = crowd[top:, 8 * i:8 * i + w]
+        frames.append(f)
+    return plate, _write(tmp_path / "v.mp4", frames)
+
+
+def test_a_crowd_covering_most_of_the_frame_still_registers(tmp_path):
+    # about a quarter of the frame is background: below the old 35% floor, above 20%
+    plate, clip = _crowded_clip(tmp_path, top=int(0.28 * _scene_with_texture().shape[0]))
+    st = timelapse.stack(clip, plate)
+    assert st.max_shift < 0.005
+
+
+def test_a_crowd_that_leaves_almost_no_background_is_refused(tmp_path):
+    plate, clip = _crowded_clip(tmp_path, top=int(0.12 * _scene_with_texture().shape[0]))
+    with pytest.raises(ValueError, match="registration:frame"):
+        timelapse.stack(clip, plate)
+
+
 def test_insufficient_shared_coverage_stops_compositing(tmp_path):
     plate = textured_piece(480, 384, seed=3)
     crop = plate[120:360, 96:288].copy()

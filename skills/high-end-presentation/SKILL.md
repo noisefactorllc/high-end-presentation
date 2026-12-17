@@ -26,7 +26,7 @@ plate requires a new video and a fresh `develop` before `finish`.
 
 The runner measures the first video frame against that plate, then corrects each
 later frame back to the first. It refines alignment using agreeing background
-pixels so moving people do not become camera anchors. Both accumulation passes
+pixels so moving people do not become camera anchors. At least 20% of the frame must agree with the first frame, after the crowd is excluded; a denser crowd stops development (`registration:frame:N`). Both accumulation passes
 reuse the same transforms. Only pixels observed in every registered frame can
 contribute activity; uncovered borders retain the plate, including behind glass.
 
